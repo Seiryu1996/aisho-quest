@@ -1,0 +1,15 @@
+/* 相性クエストの Web 版の説明のページ（クレジット・個人情報・遊ぶ前の約束）の見た目。色は docs/design/design-system.md のトークン。 */
+html, body { margin: 0; padding: 0; background: #FFF7EE; }
+body { color: #332B3A; font-family: "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", sans-serif; font-size: 16px; line-height: 1.75;
+       -webkit-text-size-adjust: 100%; }
+main { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 28px; line-height: 1.4; color: #C2185B; margin: 8px 0 16px; }
+h2 { font-size: 20px; line-height: 1.4; margin: 32px 0 8px; padding-top: 16px; border-top: 2px solid #E7E1EA; }
+p, li { margin: 8px 0; }
+ul { padding-left: 1.4em; }
+.card { background: #FFFFFF; border: 2px solid #E7E1EA; border-radius: 12px; padding: 4px 16px; }
+.note { color: #6B6170; font-size: 14px; }
+a { color: #3B5BDB; }
+nav.back { margin-bottom: 8px; }
+nav.back a, footer a { display: inline-block; min-height: 48px; line-height: 48px; }
+footer { margin-top: 40px; border-top: 2px solid #E7E1EA; padding-top: 8px; display: flex; flex-wrap: wrap; gap: 0 20px; }

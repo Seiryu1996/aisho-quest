@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<!--
+  相性クエストの Web 版のページ（WebGL テンプレート。docs/release.md）。
+  - 縦長の窓（スマホの縦）は画面いっぱいに出す。横長の窓（PC）は縦 16：横 9 に収めて中央に置く
+    （Canvas は横幅 1080 単位に合わせるので、横長のままだと縦の高さが足りずバトルが見えない）。
+    中央に置くのに transform を使わない（Unity が getBoundingClientRect で入力の座標を出すのとずれないように）。
+    Unity のロゴの帯は出さない。
+  - クレジット（フォントの OFL）・個人情報・遊ぶ前の約束・問い合わせのページへのリンクを、読み込みの画面と
+    （左右に余白がある横長の窓では）左下に出す。スマホの縦ではゲームの「このゲームについて」から読める。
+  - autoSyncPersistentDataPath: セーブ（persistentDataPath/save.json）を書いたら IndexedDB に書き戻す（無いと開き直すと消える）。
+  - 読み込みの進み具合を出し、失敗は alert ではなくページに出す（WebGL 2 が無い・loader を読めない・JavaScript が無効も）。
+    色は docs/design/design-system.md のトークン。スクリプトは即時関数で包む（var status は window.status とぶつかる）。
+-->
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#FFF7EE">
+    <meta name="description" content="性格タイプの診断と相性で、フレンドとパーティを組んで戦う RPG。">
+    <meta name="format-detection" content="telephone=no">
+    <title>相性クエスト</title>
+    <style>
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #FFF7EE;
+                   overscroll-behavior: none; -webkit-user-select: none; user-select: none;
+                   -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+      body { color: #332B3A; font-family: "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", sans-serif; }
+      #unity-canvas { position: fixed; top: 0; bottom: 0; left: 0; right: 0; margin: 0 auto;
+                      width: 100%; height: 100%; display: block; background: #FFF7EE; outline: none; touch-action: none; }
+      /* 横長の窓では 縦 16：横 9（幅 = 高さ × 9/16）。dvh が使えないブラウザは vh のまま */
+      @media (min-aspect-ratio: 9/16) {
+        #unity-canvas { width: 56.25vh; width: 56.25dvh; }
+      }
+      #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+                 background: #FFF7EE; transition: opacity .4s; }
+      #loading.done { opacity: 0; pointer-events: none; }
+      #loading h1 { margin: 0; font-size: clamp(28px, 7vw, 48px); font-weight: 800; letter-spacing: .06em; color: #C2185B; }
+      #bar { width: min(70vw, 360px); height: 8px; border-radius: 4px; background: #EDE7F0; overflow: hidden; }
+      #bar > div { width: 0; height: 100%; background: #C2185B; transition: width .2s; }
+      #status { font-size: 16px; color: #6B6170; min-height: 1.5em; text-align: center; padding: 0 16px; }
+      #status.error { color: #C62828; }
+      #loading nav, #links { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: center; font-size: 14px; padding: 0 16px; }
+      #loading nav a, #links a { color: #6B6170; text-decoration: underline; display: inline-block; min-height: 24px; line-height: 24px; }
+      /* 左右の余白が十分ある横長の窓だけ、読み込みの後も左下にリンクを残す（スマホの縦ではゲームのボタンに重ねない） */
+      #links { display: none; }
+      @media (min-aspect-ratio: 1/1) {
+        #links { display: flex; flex-direction: column; align-items: flex-start; position: fixed; left: 16px; bottom: 16px; padding: 0;
+                 max-width: calc((100vw - 56.25vh) / 2 - 32px); }
+      }
+    </style>
+  </head>
+  <body>
+    <noscript><div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#FFF7EE;color:#C62828;padding:16px;text-align:center;z-index:10">JavaScript を有効にしてください</div></noscript>
+    <canvas id="unity-canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+    <div id="loading" role="status" aria-live="polite">
+      <h1>相性クエスト</h1>
+      <div id="bar" role="progressbar" aria-label="読み込み" aria-valuemin="0" aria-valuemax="100"><div></div></div>
+      <div id="status">読み込んでいます…</div>
+      <nav aria-label="このゲームについて">
+        <a href="terms.html" target="_blank" rel="noopener">遊ぶ前の約束</a>
+        <a href="privacy.html" target="_blank" rel="noopener">個人情報のあつかい</a>
+        <a href="credits.html" target="_blank" rel="noopener">クレジット・ライセンス</a>
+      </nav>
+    </div>
+    <nav id="links" aria-label="このゲームについて">
+      <a href="terms.html" target="_blank" rel="noopener">遊ぶ前の約束</a>
+      <a href="privacy.html" target="_blank" rel="noopener">個人情報のあつかい</a>
+      <a href="credits.html" target="_blank" rel="noopener">クレジット・ライセンス</a>
+    </nav>
+    <script>
+      // loader を読めなかった時の印（下の onerror。読めたかは createUnityInstance があるかでも見る）
+      window.aqLoaderFailed = false;
+    </script>
+    <script src="Build/f751b5352e0a5658430739643876323c.loader.js" onerror="window.aqLoaderFailed = true"></script>
+    <script>
+    (function () {
+      "use strict";
+      var loading = document.getElementById("loading");
+      var barBox = document.getElementById("bar");
+      var bar = document.querySelector("#bar > div");
+      var statusEl = document.getElementById("status");
+      var NoWebGLText = "このブラウザでは遊べません（WebGL 2 が使えません）。新しい Chrome・Safari・Edge・Firefox で開いてください";
+      function showError(text) {
+        statusEl.textContent = text;
+        statusEl.className = "error";
+        barBox.hidden = true;
+      }
+      // Unity 6 の Web 版は WebGL 2 が前提。無ければ読み込まない（開き直しても直らないので、その旨を出す）
+      var hasGL2 = false;
+      try { hasGL2 = !!(window.WebGL2RenderingContext && document.createElement("canvas").getContext("webgl2")); } catch (e) { hasGL2 = false; }
+      if (!hasGL2) { showError(NoWebGLText); return; }
+      if (window.aqLoaderFailed || typeof createUnityInstance !== "function") {
+        showError("読み込めませんでした。通信を確かめて、ページを開き直してください");
+        return;
+      }
+      createUnityInstance(document.getElementById("unity-canvas"), {
+        arguments: [],
+        dataUrl: "Build/66e2581ad827c37ad6f58d9440a9aa16.data.unityweb",
+        frameworkUrl: "Build/a5c70c8820d766dd95cb700e3c301160.framework.js.unityweb",
+        codeUrl: "Build/b59838591b653db9335bed7d690a2447.wasm.unityweb",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "DefaultCompany",
+        productName: "相性クエスト",
+        productVersion: "0.1.1",
+        // Build/ の data・framework・wasm は名前が中身のハッシュなので、一度落としたら確かめずに使う
+        cacheControl: function (url) {
+          return /(^|\/)Build\/[^\/]+$/.test(url) && !/\.loader\.js$/.test(url) ? "immutable" : "no-store";
+        },
+        autoSyncPersistentDataPath: true,
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+      }, function (progress) {
+        var p = Math.round(progress * 100);
+        bar.style.width = p + "%";
+        barBox.setAttribute("aria-valuenow", p);
+        if (progress >= 0.9) statusEl.textContent = "準備しています…";
+      }).then(function () {
+        loading.classList.add("done");
+      }).catch(function (message) {
+        var m = String(message || "");
+        if (/WebGL/i.test(m)) showError(NoWebGLText);
+        else showError("読み込めませんでした。ページを開き直してください（" + m + "）");
+      });
+    })();
+    </script>
+  </body>
+</html>
