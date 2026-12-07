@@ -70,7 +70,7 @@
       // loader を読めなかった時の印（下の onerror。読めたかは createUnityInstance があるかでも見る）
       window.aqLoaderFailed = false;
     </script>
-    <script src="Build/7f68aae3eac4b1ea0b873ac063ee43be.loader.js" onerror="window.aqLoaderFailed = true"></script>
+    <script src="Build/48691ea5807c1ea349e127e48c44e545.loader.js" onerror="window.aqLoaderFailed = true"></script>
     <script>
     (function () {
       "use strict";
@@ -94,13 +94,13 @@
       }
       createUnityInstance(document.getElementById("unity-canvas"), {
         arguments: [],
-        dataUrl: "Build/f72b7ddb52bd11360b82c3a8ca257225.data.unityweb",
-        frameworkUrl: "Build/cf533701995079c9d7744f7dab870c99.framework.js.unityweb",
-        codeUrl: "Build/f42ad92d5c0911275a25fb1baa30fef6.wasm.unityweb",
+        dataUrl: "Build/e0b98aadb3ae3e29f703fbaacee8ce4f.data.unityweb",
+        frameworkUrl: "Build/0b9931bc664a40ace290d1bfa1e16571.framework.js.unityweb",
+        codeUrl: "Build/bcfe29795c7003a2a34fec55316c106f.wasm.unityweb",
         streamingAssetsUrl: "StreamingAssets",
         companyName: "DefaultCompany",
         productName: "相性クエスト",
-        productVersion: "0.2.0",
+        productVersion: "0.3.0",
         // Build/ の data・framework・wasm は名前が中身のハッシュなので、一度落としたら確かめずに使う
         cacheControl: function (url) {
           return /(^|\/)Build\/[^\/]+$/.test(url) && !/\.loader\.js$/.test(url) ? "immutable" : "no-store";
